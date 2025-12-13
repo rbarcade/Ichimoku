@@ -293,7 +293,6 @@ def _print_per_ticker_summary(results, limit=20):
     print(f"Computed {len(results)} ticker averages. Showing first {min(limit, len(results))}:")
     for r in results[:limit]:
         print(r)
-
 def delete_bhavcopy_files(file_path):
     for file in os.listdir(file_path):
         if file.startswith("BhavCopy_NSE_CM_") and (file.endswith(".zip") or file.endswith(".csv")):
@@ -315,5 +314,7 @@ if __name__ == "__main__":
             debug=False,
         )
         _print_per_ticker_summary(results, limit=20)
+        
     except Exception as e:
         print("Error during main run:", e)
+    

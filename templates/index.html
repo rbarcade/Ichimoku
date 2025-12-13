@@ -8,12 +8,13 @@
     <style>
       body { font-family: Arial, sans-serif; }
       .table-container { height: 800px; overflow: auto; border: 1px solid #ddd; }
-      table { background: white; }
+      table { background: white;font-size: 10px; }
       thead { position: sticky; top: 0; background: #f8f9fa; }
       th { text-align: center; font-weight: bold; border: 1px solid #ddd; padding: 8px; }
       td { text-align: right; border: 1px solid #ddd; padding: 8px; }
       td:first-child { text-align: center; }
     </style>
+
   </head>
   <body class="p-4" style="background: #f5f5f5;">
     <div class="container-fluid">
@@ -21,6 +22,17 @@
       <form class="row g-2 mb-3" method="get">
         <div class="col-auto">
           <input type="text" class="form-control" name="symbol" placeholder="Enter ticker symbol (e.g., SGBMAY29I)" value="{{ symbol }}">
+        </div>
+        <div class="col-auto">
+          <label class="visually-hidden" for="interval">Interval</label>
+          <select class="form-select" name="interval" id="interval">
+            <option value="1" {% if interval == 1 %}selected{% endif %}>Daily</option>
+            <option value="9" {% if interval == 9 %}selected{% endif %}>Every 9 days</option>
+          </select>
+        </div>
+        <div class="col-auto form-check align-self-center">
+          <input class="form-check-input" type="checkbox" id="newest" name="newest" value="1" {% if newest %}checked{% endif %}>
+          <label class="form-check-label" for="newest">Newest first</label>
         </div>
         <div class="col-auto">
           <button class="btn btn-primary" type="submit">Search</button>
@@ -44,8 +56,18 @@
               <th width="100">CLOSE</th>
               <th width="100">OPEN</th>
               <th width="100">LAST</th>
-              <th width="100">HH9</th>
-              <th width="100">LL9</th>
+              <th width="80">HH9</th>
+              <th width="80">LL9</th>
+              <th width="80">TENKEN 9</thwidth></th>
+              <th width="80">HH26</th>
+              <th width="80">LL26</th>
+              <th width="80">KIJUNSEN 26</thwidth></th>
+              <th width="80">HH52</th>
+              <th width="80">LL52</th>
+              <th width="80">SENKOU B</th>
+              <th width="80">9&26 CROSS</th>
+              <th width="80">Chikou Span</th>
+             <!-- <th width="80">Price>9</th> -->
             </tr>
           </thead>
           <tbody>
@@ -59,6 +81,16 @@
               <td>{{ r.last }}</td>
               <td style="background: #e8f5e9;"><strong>{{ r.hh9 }}</strong></td>
               <td style="background: #ffebee;"><strong>{{ r.ll9 }}</strong></td>
+              <td>{{ r.tenken9 }}</td>
+              <td style="background: #e3f2fd;"><strong>{{ r.hh26 }}</strong></td>
+              <td style="background: #fff3e0;"><strong>{{ r.ll26 }}</strong></td>
+              <td>{{ r.tenken26 }}</td>
+              <td style="background: #e1f5fe;"><strong>{{ r.hh52 }}</strong></td>
+              <td style="background: #fff8e1;"><strong>{{ r.ll52 }}</strong></td>
+              <td>{{ r.tenken52 }}</td>
+              <td>{{ r.nineand26_cross }}</td>
+              <td>{{r.chikou}}</td>
+              <!-- <td>{{r.pricenine}}</td> -->
             </tr>
             {% endfor %}
           </tbody>

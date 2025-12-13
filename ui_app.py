@@ -16,8 +16,12 @@ def get_db():
     return client[DB_NAME]
 
 
-def fetch_ticker_metrics(symbol: str, date_field='TradDt', field_high='HghPric', field_low='LwPric', field_close='ClsPric', field_open='OpnPric', field_last='LastPric', ticker_field='TckrSymb'):
-    """Fetch daily metrics for a specific ticker symbol in the last 365 days."""
+def fetch_ticker_metrics(symbol: str, date_field='TradDt', field_high='HghPric', field_low='LwPric', field_close='ClsPric', field_open='OpnPric', field_last='LastPric', ticker_field='TckrSymb', interval: int = 1, order: str = 'desc'):
+    """Fetch daily metrics for a specific ticker symbol in the last 365 days.
+
+    interval: sample every `interval`-th row (1 = every day, 9 = every 9th day)
+    order: 'desc' for newest-first, 'asc' for oldest-first
+    """
     if not symbol:
         return None
     
@@ -52,8 +56,12 @@ def fetch_ticker_metrics(symbol: str, date_field='TradDt', field_high='HghPric',
             "partitionBy": f"${ticker_field}",
             "sortBy": {"__date_parsed": 1},
             "output": {
-                "hh9": {"$max": "$__high_num", "window": {"range": [-8, 0], "unit": "documents"}},
-                "ll9": {"$min": "$__low_num", "window": {"range": [-8, 0], "unit": "documents"}}
+                "hh9": {"$max": "$__high_num", "window": {"documents": [-8, 0]}},
+                "ll9": {"$min": "$__low_num", "window": {"documents": [-8, 0]}},
+                "hh26": {"$max": "$__high_num", "window": {"documents": [-25, 0]}},
+                "ll26": {"$min": "$__low_num", "window": {"documents": [-25, 0]}},
+                "hh52": {"$max": "$__high_num", "window": {"documents": [-51, 0]}},
+                "ll52": {"$min": "$__low_num", "window": {"documents": [-51, 0]}}
             }
         }},
         {"$project": {
@@ -65,6 +73,10 @@ def fetch_ticker_metrics(symbol: str, date_field='TradDt', field_high='HghPric',
             "last": "$__last_num",
             "hh9": "$hh9",
             "ll9": "$ll9",
+            "hh26": "$hh26",
+            "ll26": "$ll26",
+            "hh52": "$hh52",
+            "ll52": "$ll52",
             "_id": 0
         }}
     ]
@@ -76,6 +88,7 @@ def fetch_ticker_metrics(symbol: str, date_field='TradDt', field_high='HghPric',
 
     # Format results as-is (one row per trading day)
     result = []
+    a = 1
     for r in records:
         date_val = r.get('date')
         
@@ -86,9 +99,31 @@ def fetch_ticker_metrics(symbol: str, date_field='TradDt', field_high='HghPric',
             'close': round(r.get('close'), 2) if r.get('close') is not None else '',
             'open': round(r.get('open'), 2) if r.get('open') is not None else '',
             'last': round(r.get('last'), 2) if r.get('last') is not None else '',
-            'hh9': round(r.get('hh9'), 2) if r.get('hh9') is not None else '',
-            'll9': round(r.get('ll9'), 2) if r.get('ll9') is not None else '',
+                'hh9': round(r.get('hh9'), 2) if a > 8 else '',
+                'll9': round(r.get('ll9'), 2) if a > 8 else '',
+                'tenken9': round((r.get('hh9') + r.get('ll9')) / 2, 2) if a > 8 and r.get('hh9') is not None and r.get('ll9') is not None else '',
+                'hh26': round(r.get('hh26'), 2) if a > 25 else '',
+                'll26': round(r.get('ll26'), 2) if a > 25 else '',
+                'tenken26': round((r.get('hh26') + r.get('ll26')) / 2, 2) if a > 25 and r.get('hh26') is not None and r.get('ll26') is not None else '',
+                'hh52': round(r.get('hh52'), 2) if a > 51 else '',
+                'll52': round(r.get('ll52'), 2) if a > 51 else '',
+                'tenken52': round((r.get('hh52') + r.get('ll52')) / 2, 2) if a > 51 and r.get('hh52') is not None and r.get('ll52') is not None else '',
+                'nineand26_cross': 'Bullish' if a > 25 and r.get('hh9') is not None and r.get('ll9') is not None and r.get('hh26') is not None and r.get('ll26') is not None and ((r.get('hh9') + r.get('ll9')) / 2) > ((r.get('hh26') + r.get('ll26')) / 2) else ('Bearish' if a > 25 and r.get('hh9') is not None and r.get('ll9') is not None and r.get('hh26') is not None and r.get('ll26') is not None and ((r.get('hh9') + r.get('ll9')) / 2) < ((r.get('hh26') + r.get('ll26')) / 2) else ''),
+                'chikou': round(r.get('close'), 2) if a > 21 else '',
+                #'pricenine': round(r.get('close') - round((r.get('hh9') + r.get('ll9')),2) / 2,2) if a > 8 else '',
         })
+        a += 1
+    # apply ordering (default newest first)
+    if order == 'desc':
+        result = list(reversed(result))
+
+    # sample every Nth row if interval > 1
+    try:
+        interval = int(interval)
+    except Exception:
+        interval = 1
+    if interval > 1:
+        result = result[::interval]
 
     return result
 
@@ -96,25 +131,37 @@ def fetch_ticker_metrics(symbol: str, date_field='TradDt', field_high='HghPric',
 @app.route('/')
 def index():
     symbol = request.args.get('symbol', '').strip()
+    # interval: 1 = daily, 9 = every 9th day, etc.
+    interval = request.args.get('interval', '1')
+    # newest checkbox presence => newest first
+    newest = request.args.get('newest') is not None
+    order = 'desc' if newest else 'asc'
+
     results = None
     if symbol:
-        results = fetch_ticker_metrics(symbol=symbol)
-    return render_template('index.html', results=results, symbol=symbol)
+        results = fetch_ticker_metrics(symbol=symbol, interval=interval, order=order)
+    return render_template('index.html', results=results, symbol=symbol, interval=int(interval), newest=newest)
 
 
 @app.route('/download')
 def download():
     symbol = request.args.get('symbol', '').strip()
-    results = fetch_ticker_metrics(symbol=symbol)
+    interval = request.args.get('interval', '1')
+    newest = request.args.get('newest') is not None
+    order = 'desc' if newest else 'asc'
+    results = fetch_ticker_metrics(symbol=symbol, interval=interval, order=order)
 
     if not results:
         return "No data found for symbol.", 404
 
     si = io.StringIO()
     writer = csv.writer(si)
-    writer.writerow(['DATE','HIGH','LOW','CLOSE','OPEN','LAST','HH9','LL9'])
+    writer.writerow(['DATE','HIGH','LOW','CLOSE','OPEN','LAST','HH9','LL9','HH26','LL26','HH52','LL52'])
     for r in results:
-        writer.writerow([r.get('date'), r.get('high'), r.get('low'), r.get('close'), r.get('open'), r.get('last'), r.get('hh9'), r.get('ll9')])
+        writer.writerow([
+            r.get('date'), r.get('high'), r.get('low'), r.get('close'), r.get('open'), r.get('last'),
+            r.get('hh9'), r.get('ll9'), r.get('hh26'), r.get('ll26'), r.get('hh52'), r.get('ll52')
+        ])
     output = Response(si.getvalue(), mimetype='text/csv')
     output.headers['Content-Disposition'] = f'attachment; filename={symbol}_metrics.csv'
     return output
