@@ -31,18 +31,34 @@
           </select>
         </div>
         <div class="col-auto form-check align-self-center">
-          <input class="form-check-input" type="checkbox" id="newest" name="newest" value="1" {% if newest %}checked{% endif %}>
-          <label class="form-check-label" for="newest">Newest first</label>
+          <input class="form-check-input" type="checkbox" id="oldest" name="oldest" value="1" {% if oldest %}checked{% endif %}>
+          <label class="form-check-label" for="oldest">Oldest first</label>
         </div>
         <div class="col-auto">
           <button class="btn btn-primary" type="submit">Search</button>
         </div>
         {% if results %}
         <div class="col-auto">
-          <a class="btn btn-outline-secondary" href="/download?symbol={{ symbol|urlencode }}">Download CSV</a>
+          <a class="btn btn-outline-secondary" href="/download?symbol={{ symbol|urlencode }}&interval={{ interval }}{% if oldest %}&oldest=1{% endif %}">Download CSV</a>
         </div>
         {% endif %}
       </form>
+
+      <!-- File upload form -->
+      <div class="card mb-3">
+        <div class="card-body">
+          <h5 class="card-title">Upload file to MongoDB</h5>
+          <form method="post" action="/upload" enctype="multipart/form-data" class="row g-2">
+            <div class="col-auto">
+              <input type="file" class="form-control" name="file" accept=".zip" required>
+            </div>
+            <div class="col-auto">
+              <button class="btn btn-success" type="submit">Upload</button>
+            </div>
+          </form>
+          <p class="small text-muted mt-2">Supported: BhavCopy Zip file.</p>
+        </div>
+      </div>
 
       {% if results %}
       <div class="alert alert-success">Found <strong>{{ results|length }}</strong> records for <strong>{{ symbol }}</strong></div>

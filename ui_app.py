@@ -1,8 +1,14 @@
+from importlib.resources import files
 from flask import Flask, render_template, request, send_file, Response
 from pymongo import MongoClient
 from datetime import datetime, timedelta
 import csv
 import io
+import os
+import json
+import source_code
+from source_code import import_csv_to_mongodb, extract_zip
+import requests
 
 app = Flask(__name__)
 
@@ -15,6 +21,32 @@ def get_db():
     client = MongoClient(MONGO_URI)
     return client[DB_NAME]
 
+
+@app.route('/upload', methods=['POST'])
+def upload():
+    """Handle file uploads (CSV or JSON) and insert into MongoDB.
+
+    Form fields:
+    - file: uploaded file (required)
+    - collection: optional collection name (default 'uploads')
+    """
+    if 'file' not in request.files:
+        print("No file part in the request.")
+    
+    collection_name = "BhavCopy"  # Default collection name
+    file = request.files['file']
+    
+    if (file.filename == ''):
+        print("No selected file.")
+    
+    file_name = file.filename
+    file_path = "F:\\Reyansh\\Ichimoku\\Bhavcopy\\"
+    file.save(file_path+file_name)
+    print(f"Downloaded bhavcopy to {file_path + file_name}")
+    extract_zip(file_path + file_name, collection_name)
+    print(f"Extracted File name {file_path + file_name}")
+    import_csv_to_mongodb(file_path + file_name.replace(".zip",""), collection_name)
+    return "File uploaded and data inserted into MongoDB."
 
 def fetch_ticker_metrics(symbol: str, date_field='TradDt', field_high='HghPric', field_low='LwPric', field_close='ClsPric', field_open='OpnPric', field_last='LastPric', ticker_field='TckrSymb', interval: int = 1, order: str = 'desc'):
     """Fetch daily metrics for a specific ticker symbol in the last 365 days.
@@ -90,8 +122,12 @@ def fetch_ticker_metrics(symbol: str, date_field='TradDt', field_high='HghPric',
     result = []
     a = 1
     for r in records:
+        # skip the first 8 trading days so hh9/tenken9 are available for every returned row
+        if a <= 8:
+            a += 1
+            continue
         date_val = r.get('date')
-        
+
         result.append({
             'date': date_val.strftime('%d-%m-%Y') if date_val else '',
             'high': round(r.get('high'), 2) if r.get('high') is not None else '',
@@ -99,9 +135,9 @@ def fetch_ticker_metrics(symbol: str, date_field='TradDt', field_high='HghPric',
             'close': round(r.get('close'), 2) if r.get('close') is not None else '',
             'open': round(r.get('open'), 2) if r.get('open') is not None else '',
             'last': round(r.get('last'), 2) if r.get('last') is not None else '',
-                'hh9': round(r.get('hh9'), 2) if a > 8 else '',
-                'll9': round(r.get('ll9'), 2) if a > 8 else '',
-                'tenken9': round((r.get('hh9') + r.get('ll9')) / 2, 2) if a > 8 and r.get('hh9') is not None and r.get('ll9') is not None else '',
+                'hh9': round(r.get('hh9'), 2) if r.get('hh9') is not None else '',
+                'll9': round(r.get('ll9'), 2) if r.get('ll9') is not None else '',
+                'tenken9': round((r.get('hh9') + r.get('ll9')) / 2, 2) if r.get('hh9') is not None and r.get('ll9') is not None else '',
                 'hh26': round(r.get('hh26'), 2) if a > 25 else '',
                 'll26': round(r.get('ll26'), 2) if a > 25 else '',
                 'tenken26': round((r.get('hh26') + r.get('ll26')) / 2, 2) if a > 25 and r.get('hh26') is not None and r.get('ll26') is not None else '',
@@ -133,22 +169,27 @@ def index():
     symbol = request.args.get('symbol', '').strip()
     # interval: 1 = daily, 9 = every 9th day, etc.
     interval = request.args.get('interval', '1')
-    # newest checkbox presence => newest first
-    newest = request.args.get('newest') is not None
-    order = 'desc' if newest else 'asc'
+    # default to newest-first; checkbox provides 'Oldest first' option
+    oldest = request.args.get('oldest') is not None
+    if 'oldest' not in request.args:
+        oldest = False
+    order = 'asc' if oldest else 'desc'
 
     results = None
     if symbol:
         results = fetch_ticker_metrics(symbol=symbol, interval=interval, order=order)
-    return render_template('index.html', results=results, symbol=symbol, interval=int(interval), newest=newest)
+    return render_template('index.html', results=results, symbol=symbol, interval=int(interval), oldest=oldest)
 
 
 @app.route('/download')
 def download():
     symbol = request.args.get('symbol', '').strip()
     interval = request.args.get('interval', '1')
-    newest = request.args.get('newest') is not None
-    order = 'desc' if newest else 'asc'
+    # default to newest-first; checkbox provides 'Oldest first' option
+    oldest = request.args.get('oldest') is not None
+    if 'oldest' not in request.args:
+        oldest = False
+    order = 'asc' if oldest else 'desc'
     results = fetch_ticker_metrics(symbol=symbol, interval=interval, order=order)
 
     if not results:
@@ -169,4 +210,4 @@ def download():
 
 if __name__ == '__main__':
     # Run without Flask auto-reloader to produce clear runtime errors in this environment
-    app.run(host='0.0.0.0', port=5000, debug=False)
+    app.run(host='0.0.0.0', port=5000, debug=True)
