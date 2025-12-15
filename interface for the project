@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NSE Ticker Metrics Analyzer</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN" crossorigin="anonymous">
+    
+    <style>
+        body {
+            background-color: #f0f2f5; /* Very light, professional background */
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        /* ---------------------------------------------------- */
+        /* START: ENHANCED HEADER STYLES (FROM PREVIOUS SUGGESTION) */
+        /* ---------------------------------------------------- */
+        .nse-ticker-card {
+            background-color: #ffffff;
+            border-radius: 12px; /* Smoother, modern rounded corners */
+            padding: 30px; /* Generous padding for breathing room */
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05); /* Soft, modern shadow */
+            border-left: 5px solid #007bff; /* A prominent brand color accent */
+            /* Removed max-width and margin: auto; to let it span the container in the Bootstrap layout */
+        }
+
+        .nse-ticker-title {
+            color: #333333; /* Darker, more serious title color */
+            font-size: 2rem; /* Larger and more impactful title */
+            font-weight: 700;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+        }
+
+        .nse-ticker-icon {
+            font-size: 2.2rem;
+            margin-right: 15px;
+            color: #007bff;
+        }
+
+        .nse-ticker-description {
+            color: #6c757d; /* Muted, readable text color */
+            font-size: 1.1rem;
+            line-height: 1.5;
+            margin-top: 0;
+        }
+        /* ---------------------------------------------------- */
+        /* END: ENHANCED HEADER STYLES */
+        /* ---------------------------------------------------- */
+        
+        .main-container {
+            padding-top: 30px;
+            padding-bottom: 50px;
+        }
+        .form-card {
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08); /* Soft shadow */
+            border: none; /* Remove default card border for cleaner look */
+        }
+        .table-responsive {
+            margin-top: 20px;
+            max-height: 80vh; /* Limits table height for better scrolling */
+            overflow: auto;
+            border-radius: 8px; /* Slightly rounded corners for the table area */
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05); /* Added shadow for table container */
+        }
+        /* Sticky header for the data table */
+        .data-table thead {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            background-color: #ffffff;
+            box-shadow: 0 2px 2px -1px rgba(0, 0, 0, 0.1);
+        }
+        .data-table th {
+            white-space: nowrap;
+            font-weight: 600;
+            text-align: center;
+            /* Added padding for better header look */
+            padding: 0.75rem 0.5rem; 
+        }
+        .data-table td {
+            white-space: nowrap;
+            text-align: center;
+            font-size: 0.9rem; /* Slightly smaller font for dense data */
+        }
+        
+        /* Metric Color Coding (Ichimoku) */
+        .metric-tenken { 
+            background-color: #ffebf0 !important; /* Lighter, subtle Pink */
+            color: #e50041; /* Red line color */
+            font-weight: 600;
+        }
+        .metric-kijun { 
+            background-color: #ebf4ff !important; /* Lighter, subtle Blue */
+            color: #3b74d6; /* Blue line color */
+            font-weight: 600;
+        }
+        .metric-chikou { 
+            background-color: #ebfff0 !important; /* Lighter, subtle Green */
+            color: #009900; /* Green line color */
+            font-weight: 600;
+        }
+        
+        /* Analysis Color Coding - Improved contrast/visuals */
+        .bullish {
+            background-color: #198754 !important; /* Success Green */
+            color: white !important;
+            font-weight: bold;
+        }
+        .bearish {
+            background-color: #dc3545 !important; /* Danger Red */
+            color: white !important;
+            font-weight: bold;
+        }
+        .neutral {
+            background-color: #ffc107 !important; /* Warning Yellow */
+            color: #343a40 !important;
+            font-weight: 600;
+        }
+
+        /* The overall body container for Bootstrap padding/centering */
+        .container-fluid {
+            padding: 0 20px;
+        }
+
+    </style>
+</head>
+<body>
+<div class="container-fluid main-container">
+    
+    <div class="nse-ticker-card mb-5">
+        <div class="nse-ticker-title">
+            <span class="nse-ticker-icon">📈</span>
+            NSE Ticker Metrics Analyzer
+        </div>
+        <p class="nse-ticker-description">
+            Retrieve historical Bhavcopy data and calculate key Ichimoku Kinko Hyo metrics for NSE-listed stocks.
+        </p>
+    </div>
+    <section class="card form-card mb-5">
+        <div class="card-body">
+            <h5 class="card-title text-primary mb-3"><i class="bi bi-gear-fill me-2"></i>Data Query Parameters</h5>
+            <form action="/" method="GET" class="row g-3 align-items-end">
+                
+                <div class="col-md-4">
+                    <label for="symbol" class="form-label">Ticker Symbol</label>
+                    <input type="text" class="form-control" id="symbol" name="symbol" value="{{ symbol }}" required placeholder="e.g., RELIANCE">
+                </div>
+
+                <div class="col-md-3">
+                    <label for="interval" class="form-label">Sample Interval</label>
+                    <select class="form-select" id="interval" name="interval">
+                        <option value="1" {% if interval == 1 %}selected{% endif %}>1 (Daily)</option>
+                        <option value="9" {% if interval == 9 %}selected{% endif %}>9 (Every 9th Day - Tenken/Conversion)</option>
+                        <option value="26" {% if interval == 26 %}selected{% endif %}>26 (Every 26th Day - Kijun/Base)</option>
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <div class="form-check form-switch pt-4">
+                        <input class="form-check-input" type="checkbox" id="newest" name="newest" {% if newest %}checked{% endif %}>
+                        <label class="form-check-label" for="newest">Newest First</label>
+                    </div>
+                </div>
+
+                <div class="col-md-3 d-grid">
+                    <button type="submit" class="btn btn-primary btn-lg">
+                        <i class="bi bi-search"></i> Fetch Data
+                    </button>
+                </div>
+            </form>
+        </div>
+    </section>
+
+    {% if symbol and not results %}
+        <div class="alert alert-danger" role="alert">
+            <h4 class="alert-heading">No Data Found</h4>
+            <p>Data for the ticker **{{ symbol }}** could not be found or is unavailable for the last 365 days.</p>
+        </div>
+    {% elif results %}
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h4 text-secondary"><i class="bi bi-table me-2"></i>Results for {{ symbol }} ({{ results|length }} Trading Days)</h2>
+            <a href="{{ url_for('download', symbol=symbol, interval=interval, newest=newest) }}" class="btn btn-success" role="button">
+                <i class="bi bi-download"></i> Download CSV
+            </a>
+        </div>
+        
+        <div class="table-responsive">
+            <table class="table table-sm data-table table-bordered table-striped align-middle">
+                <thead>
+                    <tr>
+                        <th colspan="6" class="bg-dark text-white">BASIC PRICE DATA</th>
+                        <th colspan="7" class="bg-primary text-white">ICHIMOKU METRICS (9 & 26 PERIODS)</th>
+                        <th colspan="1" class="bg-dark text-white">ANALYSIS</th>
+                        <th colspan="2" class="bg-info text-white">52-DAY RANGE</th>
+                    </tr>
+                    <tr>
+                        <th>DATE</th>
+                        <th>OPEN</th>
+                        <th>HIGH</th>
+                        <th>LOW</th>
+                        <th>CLOSE</th>
+                        <th>LAST</th>
+                        
+                        <th>HH9</th>
+                        <th>LL9</th>
+                        <th class="metric-tenken">TENKEN (CONVERSION)</th>
+                        <th>HH26</th>
+                        <th>LL26</th>
+                        <th class="metric-kijun">KIJUN (BASE)</th>
+                        <th class="metric-chikou">CHIKOU (LAGGING)</th>
+                        
+                        <th>9/26 CROSS</th>
+                        
+                        <th>HH52</th>
+                        <th>LL52</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in results %}
+                    <tr>
+                        <td>{{ row.date }}</td>
+                        <td>{{ row.open }}</td>
+                        <td>{{ row.high }}</td>
+                        <td>{{ row.low }}</td>
+                        <td>{{ row.close }}</td>
+                        <td>{{ row.last }}</td>
+                        
+                        <td>{{ row.hh9 }}</td>
+                        <td>{{ row.ll9 }}</td>
+                        <td class="metric-tenken">{{ row.tenken9 }}</td>
+                        
+                        <td>{{ row.hh26 }}</td>
+                        <td>{{ row.ll26 }}</td>
+                        <td class="metric-kijun">{{ row.tenken26 }}</td>
+
+                        <td class="metric-chikou">{{ row.chikou }}</td>
+
+                        <td class="
+                            {% if row.nineand26_cross == 'Bullish' %}bullish{% 
+                            elif row.nineand26_cross == 'Bearish' %}bearish{% 
+                            else %}neutral{% endif %}
+                        ">
+                            {{ row.nineand26_cross if row.nineand26_cross else 'Neutral' }}
+                        </td>
+
+                        <td>{{ row.hh52 }}</td>
+                        <td>{{ row.ll52 }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% endif %}
+    
+    <footer class="mt-5 pt-3 text-center text-muted border-top">
+        <p><i class="bi bi-bar-chart-fill"></i> Data Analytics powered by Flask, MongoDB, and Ichimoku Logic.</p>
+    </footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-C6RzsynM9kWDrMNeT87bh95OGNyZPhcTNXj1NW7RuBCsyN/o0jlpcV8Qyq46cDfL" crossorigin="anonymous"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+</body>
+</html>
