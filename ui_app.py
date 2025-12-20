@@ -40,7 +40,7 @@ def upload():
         print("No selected file.")
     
     file_name = file.filename
-    file_path = "F:\\Reyansh\\Ichimoku\\Bhavcopy\\"
+    file_path = "D:\\IIS\\ichimoku\\Bhavcopy\\"
     file.save(file_path+file_name)
     print(f"Downloaded bhavcopy to {file_path + file_name}")
     extract_zip(file_path + file_name, collection_name)
@@ -120,11 +120,8 @@ def fetch_ticker_metrics(symbol: str, date_field='TradDt', field_high='HghPric',
     maxcount1= len(records)+60
     print(maxcount1)
     
-    for r in range(60):
-        current_date = start_date + timedelta(days=r)
-        print(current_date)
-        records.append(  { 'date': current_date, 'high':0, 'low' : 0, 'close' :0,'hh9':0,'ll9':0,'hh26':0,'ll26':0 ,'hh52':0,'ll52':0}  )
-        r=r+1
+   
+   
     if not records:
         return None
 
