@@ -12,7 +12,7 @@ from typing import Optional, Any
 
 
 def connect_to_mongo():
-    client = MongoClient("mongodb://localhost:27017")
+    client = MongoClient("mongodb://gagan:India%40123@localhost:27017/?authSource=admin")
     db = client["NSE_Data"]
     return db
 
@@ -22,6 +22,9 @@ def import_csv_to_mongodb(file_path, collection_name):
     with open(file_path, 'r') as file:
         csv_reader = csv.DictReader(file)
         data = list(csv_reader)
+        
+         
+         
         if data:
             collection.insert_many(data)
             print(f"Imported {len(data)} records into {collection_name} collection.")
@@ -44,6 +47,7 @@ def download_bhavcopy(date, file_path):
         print(f"Failed to download bhavcopy for {date}. Status code: {response.status_code}")
     return file_name
 
+
 def avg_of_9_days_per_ticker_in_mongodb(
     collection_name: str = "BhavCopy",
     field_name: str = "HghPric",
@@ -53,7 +57,7 @@ def avg_of_9_days_per_ticker_in_mongodb(
     uri: str = "mongodb://localhost:27017",
     db_name: str = "NSE_Data",
     date_field: str = "BizDt",
-    days: int = 9,
+    days: int = 5,
     convert_strings_to_number: bool = True,
     debug: bool = False,
 ) -> Optional[list]:
@@ -173,7 +177,7 @@ def download_last_9_days_bhavcopy(file_path, today1):
     date_format = "%Y%m%d"    # The format code matching your stringc
     # Convert the string to a datetime object202
     today = datetime.strptime(today1, date_format)
-    for i in range(17):
+    for i in range(1):
         date = today - timedelta(days=i)
         date_str = date.strftime(date_format)
         try:
@@ -301,21 +305,21 @@ def delete_bhavcopy_files(file_path):
 if __name__ == "__main__":
     # Default run: compute per-ticker 9-day averages, print summary, and exit.
     try:
-        results = avg_of_9_days_per_ticker_in_mongodb(
-            collection_name="BhavCopy",
-            field_name="HghPric",
-            ticker_field="TckrSymb",
-            db=None,
-            uri="mongodb://localhost:27017",
-            db_name="NSE_Data",
-            date_field="TradDt",
-            days=9,
-            convert_strings_to_number=True,
-            debug=False,
-        )
-        _print_per_ticker_summary(results, limit=20)
+      #  results = avg_of_9_days_per_ticker_in_mongodb(
+       #     collection_name="BhavCopy",
+        #    field_name="HghPric",
+         #   ticker_field="TckrSymb",
+     #       db=None,
+     #       uri="mongodb://localhost:27017",
+     #       db_name="NSE_Data",
+     #       date_field="TradDt",
+     #       days=9,
+     #       convert_strings_to_number=True,
+     #       debug=False,
+     #   )
+      #  _print_per_ticker_summary(results, limit=20)
         date = input("Enter the date (YYYYMMDD) to download bhavcopy files from NSE: ")
-        file_path = "F:\\Reyansh\\Ichimoku\\Bhavcopy\\"
+        file_path = "c:\\temp\\"
         download_last_9_days_bhavcopy(file_path, date)
     except Exception as e:
         print("Error during main run:", e)

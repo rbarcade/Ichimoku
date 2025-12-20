@@ -1,7 +1,7 @@
 from importlib.resources import files
 from flask import Flask, render_template, request, send_file, Response
 from pymongo import MongoClient
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 import csv
 import io
 import os
@@ -12,7 +12,7 @@ import requests
 
 app = Flask(__name__)
 
-MONGO_URI = "mongodb://localhost:27017"
+MONGO_URI = "mongodb://gagan:India%40123@localhost:27017/?authSource=admin"
 DB_NAME = "NSE_Data"
 COLLECTION = "BhavCopy"
 
@@ -79,8 +79,7 @@ def fetch_ticker_metrics(symbol: str, date_field='TradDt', field_high='HghPric',
             "__high_num": {"$convert": {"input": f"${field_high}", "to": "double", "onError": None, "onNull": None}},
             "__low_num": {"$convert": {"input": f"${field_low}", "to": "double", "onError": None, "onNull": None}},
             "__close_num": {"$convert": {"input": f"${field_close}", "to": "double", "onError": None, "onNull": None}},
-            "__open_num": {"$convert": {"input": f"${field_open}", "to": "double", "onError": None, "onNull": None}},
-            "__last_num": {"$convert": {"input": f"${field_last}", "to": "double", "onError": None, "onNull": None}},
+            
         }},
         {"$match": {"__date_parsed": {"$gte": cutoff_365}}},
         {"$sort": {"__date_parsed": 1}},
@@ -101,10 +100,10 @@ def fetch_ticker_metrics(symbol: str, date_field='TradDt', field_high='HghPric',
             "high": "$__high_num",
             "low": "$__low_num",
             "close": "$__close_num",
-            "open": "$__open_num",
-            "last": "$__last_num",
+           
             "hh9": "$hh9",
             "ll9": "$ll9",
+             
             "hh26": "$hh26",
             "ll26": "$ll26",
             "hh52": "$hh52",
@@ -112,15 +111,27 @@ def fetch_ticker_metrics(symbol: str, date_field='TradDt', field_high='HghPric',
             "_id": 0
         }}
     ]
-
+    result = []
+    a = 1
+    start_date = date.today()
     records = list(col.aggregate(pipeline, allowDiskUse=True))
-
+    r1 = records.count
+    maxcount1=0
+    maxcount1= len(records)+60
+    print(maxcount1)
+    
+    for r in range(60):
+        current_date = start_date + timedelta(days=r)
+        print(current_date)
+        records.append(  { 'date': current_date, 'high':0, 'low' : 0, 'close' :0,'hh9':0,'ll9':0,'hh26':0,'ll26':0 ,'hh52':0,'ll52':0}  )
+        r=r+1
     if not records:
         return None
 
     # Format results as-is (one row per trading day)
-    result = []
-    a = 1
+     
+# 2. Add 60 days using timedelta
+    
     for r in records:
         # skip the first 8 trading days so hh9/tenken9 are available for every returned row
         if a <= 8:
@@ -133,22 +144,22 @@ def fetch_ticker_metrics(symbol: str, date_field='TradDt', field_high='HghPric',
             'high': round(r.get('high'), 2) if r.get('high') is not None else '',
             'low': round(r.get('low'), 2) if r.get('low') is not None else '',
             'close': round(r.get('close'), 2) if r.get('close') is not None else '',
-            'open': round(r.get('open'), 2) if r.get('open') is not None else '',
-            'last': round(r.get('last'), 2) if r.get('last') is not None else '',
                 'hh9': round(r.get('hh9'), 2) if r.get('hh9') is not None else '',
                 'll9': round(r.get('ll9'), 2) if r.get('ll9') is not None else '',
                 'tenken9': round((r.get('hh9') + r.get('ll9')) / 2, 2) if r.get('hh9') is not None and r.get('ll9') is not None else '',
                 'hh26': round(r.get('hh26'), 2) if a > 25 else '',
                 'll26': round(r.get('ll26'), 2) if a > 25 else '',
                 'tenken26': round((r.get('hh26') + r.get('ll26')) / 2, 2) if a > 25 and r.get('hh26') is not None and r.get('ll26') is not None else '',
+                
                 'hh52': round(r.get('hh52'), 2) if a > 51 else '',
                 'll52': round(r.get('ll52'), 2) if a > 51 else '',
                 'tenken52': round((r.get('hh52') + r.get('ll52')) / 2, 2) if a > 51 and r.get('hh52') is not None and r.get('ll52') is not None else '',
-                'nineand26_cross': 'Bullish' if a > 25 and r.get('hh9') is not None and r.get('ll9') is not None and r.get('hh26') is not None and r.get('ll26') is not None and ((r.get('hh9') + r.get('ll9')) / 2) > ((r.get('hh26') + r.get('ll26')) / 2) else ('Bearish' if a > 25 and r.get('hh9') is not None and r.get('ll9') is not None and r.get('hh26') is not None and r.get('ll26') is not None and ((r.get('hh9') + r.get('ll9')) / 2) < ((r.get('hh26') + r.get('ll26')) / 2) else ''),
+                'nineand26_cross':  round((r.get('hh9') + r.get('ll9')) / 2,2),
                 'chikou': round(r.get('close'), 2) if a > 21 else '',
                 #'pricenine': round(r.get('close') - round((r.get('hh9') + r.get('ll9')),2) / 2,2) if a > 8 else '',
         })
         a += 1
+    
     # apply ordering (default newest first)
     if order == 'desc':
         result = list(reversed(result))
@@ -210,4 +221,4 @@ def download():
 
 if __name__ == '__main__':
     # Run without Flask auto-reloader to produce clear runtime errors in this environment
-    app.run(host='0.0.0.0', port=5000, debug=True)
+    app.run(debug=True)
