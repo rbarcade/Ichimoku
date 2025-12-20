@@ -12,7 +12,7 @@ import requests
 
 app = Flask(__name__)
 
-MONGO_URI = "mongodb://gagan:India%40123@localhost:27017/?authSource=admin"
+MONGO_URI = "mongodb://gagan:India%40123@192.168.2.7:27017/?authSource=admin"
 DB_NAME = "NSE_Data"
 COLLECTION = "BhavCopy"
 
